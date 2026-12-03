@@ -1,0 +1,119 @@
+### Переменные окружения: http-client.env.json (см. ниже)
+### После шага 0 скопируйте значение Cookie XSRF-TOKEN в переменную csrfToken.
+
+### 0. Получить CSRF-токен (Cookie XSRF-TOKEN)
+GET {{baseUrl}}/api/auth/csrf
+
+### 1. Регистрация нового пользователя (публичный)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "user2",
+  "password": "password123",
+  "name": "Пётр"
+}
+
+### 2. Попытка регистрации с дубликатом — ожидаем 400
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "user2",
+  "password": "password123",
+  "name": "Пётр"
+}
+
+### 3. Попытка регистрации со слабым паролем — ожидаем 400
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "user3",
+  "password": "123",
+  "name": "Слабый"
+}
+
+### 4. USER: просмотр ингредиентов — ожидаем 200
+GET {{baseUrl}}/api/ingredients
+Authorization: {{userAuth}}
+
+### 5. USER: попытка пополнить склад — ожидаем 403
+POST {{baseUrl}}/api/business/ingredients/1/restock?amount=10
+Authorization: {{userAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 6. USER: запуск партии — ожидаем 403
+POST {{baseUrl}}/api/business/batches/start?recipeId=1&quantity=5
+Authorization: {{userAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 7. USER: создание заявки от своего имени — ожидаем 200
+### ВАЖНО: user.id должен совпадать с реальным ID user1 (посмотрите через шаг 15)
+POST {{baseUrl}}/api/business/requests
+Authorization: {{userAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "user": { "id": 2, "username": "user1" },
+  "recipe": { "id": 1 },
+  "quantity": 5
+}
+
+### 8. USER: создание заявки от чужого имени — ожидаем 403
+POST {{baseUrl}}/api/business/requests
+Authorization: {{userAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "user": { "id": 1, "username": "admin1" },
+  "recipe": { "id": 1 },
+  "quantity": 5
+}
+
+### 9. ADMIN: пополнение склада — ожидаем 200
+POST {{baseUrl}}/api/business/ingredients/1/restock?amount=10
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 10. ADMIN: запуск партии — ожидаем 200
+POST {{baseUrl}}/api/business/batches/start?recipeId=1&quantity=5
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 11. ADMIN: завершение партии — ожидаем 200
+POST {{baseUrl}}/api/business/batches/1/finish
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 12. Без аутентификации — ожидаем 401
+GET {{baseUrl}}/api/ingredients
+
+### 13. Неверный пароль — ожидаем 401
+GET {{baseUrl}}/api/ingredients
+Authorization: Basic user1 wrongpass
+
+### 14. Изменяющий запрос без CSRF-токена — ожидаем 403
+POST {{baseUrl}}/api/business/ingredients/1/restock?amount=10
+Authorization: {{adminAuth}}
+
+### 15. ADMIN: список пользователей — 200, БЕЗ поля password
+GET {{baseUrl}}/api/users
+Authorization: {{adminAuth}}
+
+### 16. ADMIN: несуществующий ингредиент — ожидаем 400
+POST {{baseUrl}}/api/business/ingredients/99999/restock?amount=10
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 17. ADMIN: несуществующая партия — ожидаем 400
+POST {{baseUrl}}/api/business/batches/99999/finish
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 18. ADMIN: несуществующая заявка — ожидаем 400
+POST {{baseUrl}}/api/business/requests/99999/cancel
+Authorization: {{adminAuth}}
+X-XSRF-TOKEN: {{csrfToken}}
